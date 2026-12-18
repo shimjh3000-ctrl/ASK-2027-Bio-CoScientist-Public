@@ -1,0 +1,10 @@
+{
+  "BASELINE_RESULT": "success",
+  "ARTIFACT_RESULT": "success",
+  "GITHUB_RUN_ID": "50411578426",
+  "GITHUB_RUN_ATTEMPT": "1",
+  "GITHUB_SHA": "6d9ee9d429acc7e45b10dd1ad4228a52f8996588",
+  "GITHUB_REPOSITORY": "shimjh3000-ctrl/ASK-2027-Bio-CoScientist-Public",
+  "full_reproduction": false,
+  "seed_count": 1
+}
