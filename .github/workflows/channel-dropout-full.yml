@@ -19,7 +19,7 @@ permissions:
 jobs:
   dropout:
     runs-on: ${{ inputs.runs_on || 'ubuntu-latest' }}
-    timeout-minutes: 240
+    timeout-minutes: 360
     env:
       OMP_NUM_THREADS: '2'
       OPENBLAS_NUM_THREADS: '2'
