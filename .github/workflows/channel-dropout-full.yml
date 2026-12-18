@@ -10,6 +10,10 @@ on:
         description: 'Comma-separated channel dropout probabilities'
         default: '0.1,0.2,0.3,0.4,0.5'
         type: string
+      skip_wells:
+        description: 'Number of leading wells to skip (for sharded runs)'
+        default: '0'
+        type: string
       runs_on:
         description: 'Runner label (ubuntu-latest for CPU, ubuntu-24.04-gpu for GPU)'
         default: 'ubuntu-latest'
@@ -57,6 +61,7 @@ jobs:
         run: |
           python scripts/train_channel_dropout_full.py model \
             --n-wells "${{ inputs.n_wells || '500' }}" \
+            --skip-wells "${{ inputs.skip_wells || '0' }}" \
             --p-drops "${{ inputs.p_drops || '0.1,0.2,0.3,0.4,0.5' }}" \
             --out results/channel_dropout_full.json
       - name: Preserve results

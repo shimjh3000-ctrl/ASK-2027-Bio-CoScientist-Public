@@ -53,9 +53,9 @@ def get(url, tries=8):
     raise RuntimeError('unreachable')
 
 
-def fetch_wells(n_wells):
+def fetch_wells(n_wells, skip=0):
     rows, offset = [], 0
-    while len(rows) < n_wells * 6 and offset < 10000:
+    while len(rows) < (n_wells + skip) * 6 and offset < 10000:
         d = json.loads(get(API.format(o=offset)))
         got = d['rows']
         if not got:
@@ -70,7 +70,12 @@ def fetch_wells(n_wells):
             wells[well][int(ch)] = r['row']['jp2']['src']
     out = {}
     for w, chs in wells.items():
-        if len(chs) == 6 and len(out) < n_wells:
+        if len(chs) == 6 and w not in out:
+            if skip > 0:
+                skip -= 1
+                continue
+            if len(out) >= n_wells:
+                break
             imgs = []
             for i in range(1, 7):
                 data = get(chs[i])
@@ -96,6 +101,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('model_dir')
     ap.add_argument('--n-wells', type=int, default=500)
+    ap.add_argument('--skip-wells', type=int, default=0)
     ap.add_argument('--p-drops', default='0.1,0.2,0.3,0.4,0.5')
     ap.add_argument('--train-frac', type=float, default=0.75)
     ap.add_argument('--out', default='results/channel_dropout_full.json')
@@ -105,7 +111,7 @@ def main():
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     model = MAEModel.from_pretrained(args.model_dir, filename='model.pt').to(device)
     model.eval()
-    wells = fetch_wells(args.n_wells)
+    wells = fetch_wells(args.n_wells, skip=args.skip_wells)
     keys = sorted(wells)
     if len(keys) < 20:
         print(f'insufficient wells: {len(keys)}', file=sys.stderr)
