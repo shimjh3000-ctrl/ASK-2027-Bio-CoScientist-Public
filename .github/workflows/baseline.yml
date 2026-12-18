@@ -1,0 +1,120 @@
+name: RxRx3-core baseline smoke
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/baseline.yml'
+      - 'scripts/run_baseline.py'
+  workflow_dispatch:
+    inputs:
+      aligner:
+        description: 'Embedding aligner variant'
+        type: choice
+        default: control_pca
+        options: [control_pca, tvn, none]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      PYTHONHASHSEED: '0'
+      CUDA_VISIBLE_DEVICES: ''
+      ALIGNER: ${{ inputs.aligner || 'control_pca' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup || true
+          df -h /
+      - name: Fetch pinned upstream and install lightweight deps
+        run: |
+          mkdir -p results
+          git lfs install
+          GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/recursionpharma/EFAAR_benchmarking.git upstream
+          git -C upstream checkout 2935f21f84898fc26e2a9a40bdaee685c8e63fb6
+          git -C upstream lfs pull --include='efaar_benchmarking/benchmark_annotations/**'
+          # Full dependency resolution pulls CUDA torch and scvi-tools (~8GB) and
+          # exhausts runner disk. This notebook only needs the CPU stack below;
+          # scvi is stubbed in scripts/run_baseline.py because it is never called.
+          python -m pip install --no-deps ./upstream
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy pandas scipy scikit-learn matplotlib seaborn \
+            plotly matplotlib-venn upsetplotly wget pyarrow anndata scanpy \
+            huggingface_hub joblib geomloss
+          python -m pip freeze > results/environment-freeze.txt
+          git rev-parse HEAD > results/workspace-commit.txt
+          df -h /
+      - name: Execute one-seed evaluation
+        run: python scripts/run_baseline.py
+      - name: Preserve results and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-one-seed-${{ github.run_id }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 14
+  publish:
+    if: always()
+    needs: baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Retrieve evaluation artifact
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: baseline-one-seed-${{ github.run_id }}
+          path: ${{ runner.temp }}/baseline-evidence
+      - name: Record status and publish bounded evidence
+        env:
+          BASELINE_RESULT: ${{ needs.baseline.result }}
+          ARTIFACT_RESULT: ${{ steps.download.outcome }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline-evidence"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '{jobs: [.jobs[] | {name, status, conclusion, steps: [.steps[]? | {name, status, conclusion}]}]}' > "$RUNNER_TEMP/baseline-evidence/jobs.json" || true
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          result = {k: os.environ.get(k) for k in ['BASELINE_RESULT', 'ARTIFACT_RESULT', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_SHA', 'GITHUB_REPOSITORY']}
+          result['full_reproduction'] = False
+          result['seed_count'] = 1
+          p = Path(os.environ['RUNNER_TEMP']) / 'baseline-evidence' / 'status.json'
+          p.write_text(json.dumps(result, indent=2))
+          PY
+          if git ls-remote --exit-code --heads origin baseline-results >/dev/null 2>&1; then
+            git fetch origin baseline-results
+            git checkout -B baseline-results FETCH_HEAD
+          else
+            git checkout --orphan baseline-results
+            git rm -rf --ignore-unmatch .
+          fi
+          target="results/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$target"
+          for name in status.json jobs.json manifest.json gene_gene_recall.csv compound_gene_seed0.csv environment-freeze.txt workspace-commit.txt; do
+            src="$RUNNER_TEMP/baseline-evidence/$name"
+            if [ -f "$src" ] && [ "$(stat -c%s "$src")" -le 10485760 ]; then
+              cp "$src" "$target/$name"
+            fi
+          done
+          cp "$target/status.json" latest-status.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- results latest-status.json
+          git commit -m "Record baseline run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+          git push origin HEAD:refs/heads/baseline-results

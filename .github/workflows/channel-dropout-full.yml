@@ -1,0 +1,106 @@
+name: Channel dropout full training
+on:
+  workflow_dispatch:
+    inputs:
+      n_wells:
+        description: 'Number of RxRx3-core wells to embed'
+        default: '500'
+        type: string
+      p_drops:
+        description: 'Comma-separated channel dropout probabilities'
+        default: '0.1,0.2,0.3,0.4,0.5'
+        type: string
+      runs_on:
+        description: 'Runner label (ubuntu-latest for CPU, ubuntu-24.04-gpu for GPU)'
+        default: 'ubuntu-latest'
+        type: string
+permissions:
+  contents: read
+jobs:
+  dropout:
+    runs-on: ${{ inputs.runs_on || 'ubuntu-latest' }}
+    timeout-minutes: 240
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      PYTHONHASHSEED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup || true
+          df -h /
+      - name: Install lightweight deps
+        run: |
+          mkdir -p model results
+          python -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet numpy pillow requests transformers timm
+          python -m pip freeze > results/environment-freeze.txt
+          git rev-parse HEAD > results/workspace-commit.txt
+      - name: Fetch OpenPhenom weights (pinned)
+        run: |
+          python - <<'PY'
+          import urllib.request, shutil, pathlib
+          base = 'https://huggingface.co/recursionpharma/OpenPhenom/resolve/main/'
+          # The HF release weights file is a torch zip archive despite the
+          # .safetensors name; save as model.pt (see contract test notes).
+          urllib.request.urlretrieve(base + 'model.safetensors', 'model/model.pt')
+          for f in ['config.json', 'huggingface_mae.py', 'loss.py', 'normalizer.py',
+                    'mae_modules.py', 'mae_utils.py', 'vit.py']:
+              urllib.request.urlretrieve(base + f, 'model/' + f)
+          print('model files:', sorted(p.name for p in pathlib.Path('model').iterdir()))
+          PY
+      - name: Run full-scale channel dropout training
+        run: |
+          python scripts/train_channel_dropout_full.py model \
+            --n-wells "${{ inputs.n_wells || '500' }}" \
+            --p-drops "${{ inputs.p_drops || '0.1,0.2,0.3,0.4,0.5' }}" \
+            --out results/channel_dropout_full.json
+      - name: Preserve results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: channel-dropout-${{ github.run_id }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 14
+  publish:
+    if: always()
+    needs: dropout
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Retrieve and publish evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name "channel-dropout-$GITHUB_RUN_ID" --dir "$RUNNER_TEMP/dropout-evidence" || true
+          if git ls-remote --exit-code --heads origin baseline-results >/dev/null 2>&1; then
+            git fetch origin baseline-results
+            git checkout -B baseline-results FETCH_HEAD
+          else
+            git checkout --orphan baseline-results
+            git rm -rf --ignore-unmatch .
+          fi
+          target="results/channel-dropout/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$target"
+          for name in channel_dropout_full.json environment-freeze.txt workspace-commit.txt; do
+            src="$RUNNER_TEMP/dropout-evidence/$name"
+            if [ -f "$src" ] && [ "$(stat -c%s "$src")" -le 10485760 ]; then
+              cp "$src" "$target/$name"
+            fi
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- results
+          git commit -m "Record channel-dropout run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT" || true
+          git push origin HEAD:refs/heads/baseline-results

@@ -1,0 +1,40 @@
+{
+  "well": "compound-001/Plate1/AA15_s1",
+  "input_size": [
+    512,
+    512
+  ],
+  "resized_to": [
+    256,
+    256
+  ],
+  "channels": 6,
+  "shapes": {
+    "C=6": [
+      1,
+      384
+    ],
+    "C=3(first)": [
+      1,
+      384
+    ],
+    "C=1(first)": [
+      1,
+      384
+    ],
+    "C=3(odd)": [
+      1,
+      384
+    ]
+  },
+  "deterministic": true,
+  "cosine": {
+    "6_vs_3first": 0.964,
+    "6_vs_3odd": 0.9704,
+    "6_vs_1": 0.5708
+  },
+  "norms": {
+    "C=6": 6.89,
+    "C=3": 6.49
+  }
+}

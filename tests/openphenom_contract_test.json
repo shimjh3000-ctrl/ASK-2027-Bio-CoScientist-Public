@@ -1,0 +1,34 @@
+{
+  "model_sha256": "f6e5f1c97101331b1574c9e4b99623260191c55eea5d98e40460849c0e4c4d47",
+  "tests": {
+    "C=6": {
+      "shape": [
+        2,
+        384
+      ],
+      "seconds": 1.09
+    },
+    "C=5": {
+      "shape": [
+        2,
+        384
+      ],
+      "seconds": 0.82
+    },
+    "C=3": {
+      "shape": [
+        2,
+        384
+      ],
+      "seconds": 0.39
+    },
+    "C=1": {
+      "shape": [
+        2,
+        384
+      ],
+      "seconds": 0.11
+    }
+  },
+  "deterministic": true
+}
