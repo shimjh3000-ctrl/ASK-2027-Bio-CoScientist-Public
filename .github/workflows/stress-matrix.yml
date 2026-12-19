@@ -1,0 +1,99 @@
+name: Stress-test matrix and adapter protocol
+on:
+  workflow_dispatch:
+    inputs:
+      n_wells:
+        description: 'Number of RxRx3-core wells'
+        default: '200'
+        type: string
+      job:
+        description: 'Which job to run: matrix, adapter, or both'
+        default: 'both'
+        type: string
+permissions:
+  contents: read
+jobs:
+  matrix:
+    if: ${{ inputs.job == 'both' || inputs.job == 'matrix' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      OMP_NUM_THREADS: '2'
+      PYTHONHASHSEED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install lightweight deps
+        run: |
+          mkdir -p model results
+          python -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet numpy pillow requests transformers timm
+          git rev-parse HEAD > results/workspace-commit.txt
+      - name: Fetch OpenPhenom weights (pinned)
+        run: |
+          python - <<'PY'
+          import urllib.request, pathlib
+          base = 'https://huggingface.co/recursionpharma/OpenPhenom/resolve/main/'
+          urllib.request.urlretrieve(base + 'model.safetensors', 'model/model.pt')
+          for f in ['config.json', 'huggingface_mae.py', 'loss.py', 'normalizer.py',
+                    'mae_modules.py', 'mae_utils.py', 'vit.py']:
+              urllib.request.urlretrieve(base + f, 'model/' + f)
+          print('model files:', sorted(p.name for p in pathlib.Path('model').iterdir()))
+          PY
+      - name: Run pre-registered stress-test matrix
+        run: |
+          python scripts/stress_test_matrix.py model \
+            --n-wells "${{ inputs.n_wells || '200' }}" \
+            --out results/stress_test_matrix.json
+      - name: Preserve results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stress-matrix-${{ github.run_id }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 14
+  adapter:
+    if: ${{ inputs.job == 'both' || inputs.job == 'adapter' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      OMP_NUM_THREADS: '2'
+      PYTHONHASHSEED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install lightweight deps
+        run: |
+          mkdir -p model results
+          python -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet numpy pillow requests transformers timm
+          git rev-parse HEAD > results/workspace-commit.txt
+      - name: Fetch OpenPhenom weights (pinned)
+        run: |
+          python - <<'PY'
+          import urllib.request, pathlib
+          base = 'https://huggingface.co/recursionpharma/OpenPhenom/resolve/main/'
+          urllib.request.urlretrieve(base + 'model.safetensors', 'model/model.pt')
+          for f in ['config.json', 'huggingface_mae.py', 'loss.py', 'normalizer.py',
+                    'mae_modules.py', 'mae_utils.py', 'vit.py']:
+              urllib.request.urlretrieve(base + f, 'model/' + f)
+          print('model files:', sorted(p.name for p in pathlib.Path('model').iterdir()))
+          PY
+      - name: Run pre-registered adapter fine-tuning protocol
+        run: |
+          python scripts/train_adapter_finetune.py model \
+            --n-wells "${{ inputs.n_wells || '200' }}" \
+            --out results/adapter_finetune.json
+      - name: Preserve results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stress-adapter-${{ github.run_id }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 14
