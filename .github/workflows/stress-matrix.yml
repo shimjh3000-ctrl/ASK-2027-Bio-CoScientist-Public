@@ -10,6 +10,14 @@ on:
         description: 'Which job to run: matrix, adapter, or both'
         default: 'both'
         type: string
+      rank:
+        description: 'Adapter bottleneck rank'
+        default: '16'
+        type: string
+      epochs:
+        description: 'Adapter training epochs'
+        default: '50'
+        type: string
 permissions:
   contents: read
 jobs:
@@ -88,6 +96,8 @@ jobs:
         run: |
           python scripts/train_adapter_finetune.py model \
             --n-wells "${{ inputs.n_wells || '200' }}" \
+            --rank "${{ inputs.rank || '16' }}" \
+            --epochs "${{ inputs.epochs || '50' }}" \
             --out results/adapter_finetune.json
       - name: Preserve results
         if: always()
