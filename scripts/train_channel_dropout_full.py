@@ -104,6 +104,7 @@ def main():
     ap.add_argument('--skip-wells', type=int, default=0)
     ap.add_argument('--p-drops', default='0.1,0.2,0.3,0.4,0.5')
     ap.add_argument('--train-frac', type=float, default=0.75)
+    ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--out', default='results/channel_dropout_full.json')
     args = ap.parse_args()
     p_drops = [float(p) for p in args.p_drops.split(',')]
@@ -117,7 +118,7 @@ def main():
         print(f'insufficient wells: {len(keys)}', file=sys.stderr)
         sys.exit(1)
 
-    rng = np.random.default_rng(0)
+    rng = np.random.default_rng(args.seed)
     # configs: single-channel drops + random masks at each p_drop
     configs = [('mask', (0, 1)), ('mask', (0, 2)), ('mask', (0, 3)),
                ('mask', (0, 4)), ('mask', (0, 5)), ('mask', (0, 6))]

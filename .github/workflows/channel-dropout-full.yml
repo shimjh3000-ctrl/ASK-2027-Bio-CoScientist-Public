@@ -14,6 +14,10 @@ on:
         description: 'Number of leading wells to skip (for sharded runs)'
         default: '0'
         type: string
+      seed:
+        description: 'RNG seed for mask/well sampling (0 = pre-registered default)'
+        default: '0'
+        type: string
       runs_on:
         description: 'Runner label (ubuntu-latest for CPU, ubuntu-24.04-gpu for GPU)'
         default: 'ubuntu-latest'
@@ -63,6 +67,7 @@ jobs:
             --n-wells "${{ inputs.n_wells || '500' }}" \
             --skip-wells "${{ inputs.skip_wells || '0' }}" \
             --p-drops "${{ inputs.p_drops || '0.1,0.2,0.3,0.4,0.5' }}" \
+            --seed "${{ inputs.seed || '0' }}" \
             --out results/channel_dropout_full.json
       - name: Preserve results
         if: always()
