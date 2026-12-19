@@ -1,0 +1,101 @@
+{
+  "device": "cpu",
+  "n_wells": 500,
+  "train_wells": 375,
+  "p_drops": [
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5
+  ],
+  "heldout_cosine": {
+    "drop_ch1": {
+      "before": 0.9354,
+      "after_head": 0.9994
+    },
+    "drop_ch2": {
+      "before": 0.9371,
+      "after_head": 0.9996
+    },
+    "drop_ch3": {
+      "before": 0.9188,
+      "after_head": 0.9995
+    },
+    "drop_ch4": {
+      "before": 0.9353,
+      "after_head": 0.9997
+    },
+    "drop_ch5": {
+      "before": 0.9304,
+      "after_head": 0.9994
+    },
+    "drop_ch6": {
+      "before": 0.9313,
+      "after_head": 0.9996
+    },
+    "p0.1_rep0": {
+      "before": 0.9557,
+      "after_head": 0.9993
+    },
+    "p0.1_rep1": {
+      "before": 0.9495,
+      "after_head": 0.9992
+    },
+    "p0.1_rep2": {
+      "before": 0.9551,
+      "after_head": 0.9993
+    },
+    "p0.2_rep0": {
+      "before": 0.9023,
+      "after_head": 0.9987
+    },
+    "p0.2_rep1": {
+      "before": 0.908,
+      "after_head": 0.9987
+    },
+    "p0.2_rep2": {
+      "before": 0.9128,
+      "after_head": 0.9988
+    },
+    "p0.3_rep0": {
+      "before": 0.8323,
+      "after_head": 0.9983
+    },
+    "p0.3_rep1": {
+      "before": 0.854,
+      "after_head": 0.9985
+    },
+    "p0.3_rep2": {
+      "before": 0.8326,
+      "after_head": 0.9982
+    },
+    "p0.4_rep0": {
+      "before": 0.7774,
+      "after_head": 0.9979
+    },
+    "p0.4_rep1": {
+      "before": 0.7955,
+      "after_head": 0.9981
+    },
+    "p0.4_rep2": {
+      "before": 0.7827,
+      "after_head": 0.9981
+    },
+    "p0.5_rep0": {
+      "before": 0.7156,
+      "after_head": 0.9975
+    },
+    "p0.5_rep1": {
+      "before": 0.6988,
+      "after_head": 0.9973
+    },
+    "p0.5_rep2": {
+      "before": 0.7199,
+      "after_head": 0.9975
+    }
+  },
+  "status": "PASS",
+  "mean_before": 0.8657,
+  "mean_after": 0.9987
+}
